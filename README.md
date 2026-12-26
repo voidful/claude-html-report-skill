@@ -14,10 +14,14 @@ They create one ignored HTML file. No credentials or Pages setup are required.
 ```sh
 mkdir -p .drafts
 cp -n .claude/skills/html-report/templates/offline.html .drafts/review.html
-python3 .claude/skills/html-report/scripts/publish.py .drafts/review.html "Weekly review" --draft
+python3 .claude/skills/html-report/scripts/publish.py .drafts/review.html --draft
 ```
 
-Open the printed path in your browser. Try the filter, theme switch and
+Open the printed path in your browser. The sample displays **Weekly support
+review**. Edit the HTML title and heading to name your own report.
+The title passed when publishing labels the index and commit only.
+
+Try the filter, theme switch and
 expandable notes. This template uses fictional data and makes no network
 requests. The richer `base.html` template loads third-party libraries from CDNs.
 The draft flag does not remove remote resources from an existing report.

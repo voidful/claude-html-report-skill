@@ -59,7 +59,7 @@ The user should normally not need to edit anything.
 
 3. **Preview locally.** Run the following command. Return the printed path for a draft. This leaves the public index unchanged.
    ```bash
-   python3 <skill-dir>/scripts/publish.py <draft-path> "<title>" --draft
+   python3 <skill-dir>/scripts/publish.py <draft-path> --draft
    ```
 
 4. **Publish when requested.** Review the report, index and pending branch commits for unrelated content. Copy the selected draft directly into `<repo>/<reports_dir>/` with the chosen filename. Run the publisher on that copy.
@@ -118,7 +118,7 @@ The user should normally not need to edit anything.
 
 ## Local modes
 
-- `--draft` prints the local file path and requires no Git checkout. It leaves the file and manifest as supplied. It cannot unpublish a file that was already shared.
+- `--draft` prints the local file path and requires no Git checkout. Omit the index title for drafts. Edit the HTML heading and title in the file itself. The preview leaves the file and manifest as supplied. It cannot unpublish a file that was already shared.
 - `--manifest-only` writes an entry to the local public index without creating a commit. This is the former behavior of `--draft`.
 - `--no-push` updates the index and commits locally. Use this when the user requests a local commit.
 

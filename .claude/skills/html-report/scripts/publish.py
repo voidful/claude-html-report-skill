@@ -5,7 +5,8 @@ By default, update the public index, commit this report, and push.
 For a local preview, use --draft. It requires no Git repository.
 
 Usage:
-    publish.py <html-file> "<title>" ["<description>"] [--draft | --manifest-only | --no-push]
+    publish.py <html-file> --draft
+    publish.py <html-file> "<title>" ["<description>"] [--manifest-only | --no-push]
 
 <html-file> may be absolute, or relative to the repo root, or relative to CWD.
 """
@@ -32,6 +33,8 @@ def main() -> int:
     repo_path = _resolve_repo_path(cfg, require_git=not args.draft)
     html_path = _resolve_html_path(args.html_file, repo_path, local=args.draft)
     if args.draft:
+        if args.title is not None:
+            print("The HTML title is unchanged. Draft previews ignore index metadata.", file=sys.stderr)
         print(f"Local draft {html_path}")
         return 0
 
@@ -81,13 +84,16 @@ def main() -> int:
 def _parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("html_file", help="path to the generated HTML file")
-    p.add_argument("title", help="report title (used in manifest + commit message)")
+    p.add_argument("title", nargs="?", help="required index title except for --draft")
     p.add_argument("description", nargs="?", default="", help="one-line summary")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--no-push", action="store_true", help="commit but do not push")
     mode.add_argument("--draft", action="store_true", help="print the local path without changing the index or Git")
     mode.add_argument("--manifest-only", action="store_true", help="update the local public index without committing")
-    return p.parse_args()
+    args = p.parse_args()
+    if not args.draft and not (args.title or "").strip():
+        p.error("an index title is required unless you use --draft")
+    return args
 
 
 def _load_config() -> dict:

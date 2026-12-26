@@ -41,11 +41,26 @@ class PublishTest(unittest.TestCase):
         return subprocess.run([sys.executable, str(self.script), str(self.file), "Report", *args],
                               capture_output=True, text=True, cwd=self.repo, env=self.env)
 
+    def test_only_draft_can_omit_index_title(self):
+        before = self.file.read_bytes()
+        for mode in (["--draft"], [], ["--manifest-only"], ["--no-push"]):
+            result = subprocess.run([sys.executable, str(self.script), str(self.file), *mode],
+                                    capture_output=True, text=True, cwd=self.repo, env=self.env)
+            if mode == ["--draft"]:
+                self.assertEqual(result.returncode, 0)
+                self.assertIn(str(self.file.resolve()), result.stdout)
+            else:
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("index title is required", result.stderr)
+            self.assertEqual(self.file.read_bytes(), before)
+            self.assertEqual(self.manifest.read_bytes(), b"[]\n")
+
     def test_local_preview_in_unpacked_zip(self):
         result = self.publish("--draft")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.manifest.read_bytes(), b"[]\n")
         self.assertNotIn("https://", result.stdout)
+        self.assertIn("HTML title is unchanged", result.stderr)
         self.assertFalse((self.repo / ".git").exists())
 
     def test_commit_is_scoped_and_no_push_is_local(self):
