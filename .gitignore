@@ -11,3 +11,6 @@ __pycache__/
 # Local-only Claude state — your reports/manifest are tracked, but
 # any per-clone settings overrides aren't.
 .claude/settings.local.json
+
+# Private reports stay out of ordinary Git adds.
+/.drafts/

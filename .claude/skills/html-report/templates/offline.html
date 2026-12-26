@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weekly support review</title>
+  <meta name="description" content="Sample report using fictional request counts.">
+  <meta property="og:title" content="Weekly support review">
+  <meta property="og:description" content="Sample report using fictional request counts.">
+  <meta property="og:type" content="article">
+  <style>
+    :root { color-scheme: light dark; --paper: #f7f6f1; --ink: #1b2825; --muted: #4d605a; --line: #c1cfc8; --accent: #006456; }
+    :root[data-theme="dark"] { color-scheme: dark; --paper: #121f20; --ink: #edf3ed; --muted: #b1c6c3; --line: #425856; --accent: #79e1c5; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    main { max-width: 50rem; margin: auto; padding: clamp(1rem,5vw,3rem); }
+    header, .tools { display: flex; gap: .75rem; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+    header { border-top: 4px solid var(--accent); padding-top: .75rem; }
+    header span { font-size: .8rem; letter-spacing: .1em; font-weight: 700; text-transform: uppercase; }
+    h1, h2 { line-height: 1.12; font-family: Georgia, serif; font-weight: 500; text-wrap: balance; }
+    h1 { font-size: clamp(2.25rem,6vw,3.7rem); margin: 2.2rem 0 .75rem; letter-spacing: -.035em; }
+    h2 { font-size: 1.65rem; margin: 0; }
+    .lead { font-size: 1.15rem; color: var(--muted); margin: 0 0 2.5rem; max-width: 55ch; }
+    input, button { min-height: 44px; font: inherit; border: 1px solid var(--line); color: inherit; border-radius: .45rem; padding: .4rem .75rem; background: transparent; }
+    button, summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+    input { width: min(16rem,100%); min-width: 0; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-variant-numeric: tabular-nums; }
+    td, th { text-align: right; padding: .8rem .35rem; border-bottom: 1px solid var(--line); }
+    td:first-child, th:first-child { text-align: left; }
+    thead { font-size: .9rem; color: var(--muted); }
+    summary { padding-block: .75rem; }
+    output { display: block; color: var(--muted); font-size: .88rem; }
+    details { margin-top: 1.5rem; border-top: 1px solid var(--line); }
+    @media print {
+      input, button, output { display: none; }
+      body { background: white; color: black; }
+      tbody tr[hidden] { display: table-row; }
+      * { color: black !important; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <!-- Replace the example content, title and metadata before sharing. -->
+  <header><span>Support · Sample report</span><button type="button" id="theme">Dark theme</button></header>
+  <h1>Weekly support review</h1>
+  <p class="lead">The team resolved 39 of 48 requests. Five of the nine open requests concern billing.</p>
+  <section aria-labelledby="requests">
+    <div class="tools">
+      <h2 id="requests">Requests by topic</h2>
+      <input id="query" type="search" aria-label="Filter topics" placeholder="Filter topics">
+    </div>
+    <table aria-labelledby="requests">
+      <thead><tr><th scope="col">Topic</th><th scope="col">Received</th><th scope="col">Resolved</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Billing</th><td>21</td><td>16</td></tr>
+        <tr><th scope="row">Accounts</th><td>15</td><td>12</td></tr>
+        <tr><th scope="row">Delivery</th><td>12</td><td>11</td></tr>
+      </tbody>
+    </table>
+    <output for="query" aria-live="polite"></output>
+  </section>
+  <details>
+    <summary>How the totals were calculated</summary>
+    <p>These figures are fictional. Each request belongs to one topic. The resolved column counts requests closed by the end of the week.</p>
+  </details>
+</main>
+<script>
+  const root = document.documentElement;
+  const theme = document.querySelector('#theme');
+  let dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  try { dark = (localStorage.getItem('report-theme') || (dark ? 'dark' : 'light')) === 'dark'; } catch {}
+  function renderTheme() {
+    root.dataset.theme = dark ? 'dark' : 'light';
+    theme.textContent = dark ? 'Light theme' : 'Dark theme';
+  }
+  renderTheme();
+  theme.addEventListener('click', () => {
+    dark = !dark;
+    renderTheme();
+    try { localStorage.setItem('report-theme', root.dataset.theme); } catch {}
+  });
+  const query = document.querySelector('#query');
+  const rows = [...document.querySelectorAll('tbody tr')];
+  function filter() {
+    const term = query.value.trim().toLowerCase();
+    const count = rows.filter(row => {
+      row.hidden = !row.cells[0].textContent.toLowerCase().includes(term);
+      return !row.hidden;
+    }).length;
+    document.querySelector('output').textContent = count ? count + ' of ' + rows.length + ' topics' : 'No matching topics. Clear the filter to see all rows.';
+  }
+  query.addEventListener('input', filter);
+  filter();
+</script>
+</body>
+</html>

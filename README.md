@@ -6,6 +6,35 @@ A Claude Code skill that makes Claude generate **rich, interactive HTML reports*
 
 ---
 
+## Try a private draft first
+
+From this checkout or an extracted ZIP, run these commands with Python 3.
+They create one ignored HTML file. No credentials or Pages setup are required.
+
+```sh
+mkdir -p .drafts
+cp -n .claude/skills/html-report/templates/offline.html .drafts/review.html
+python3 .claude/skills/html-report/scripts/publish.py .drafts/review.html "Weekly review" --draft
+```
+
+Open the printed path in your browser. Try the filter, theme switch and
+expandable notes. This template uses fictional data and makes no network
+requests. The richer `base.html` template loads third-party libraries from CDNs.
+The draft flag does not remove remote resources from an existing report.
+
+| Command mode | Public index on disk | Git commit | Git push |
+| --- | --- | --- | --- |
+| `--draft` | Unchanged | No | No |
+| `--manifest-only` | Updated | No | No |
+| `--no-push` | Updated | Yes | No |
+| No flags | Updated | Yes | Yes, after a new commit |
+
+Only copy a reviewed file into `reports/` when you want to list it. A file
+already committed there may be public even if the manifest omits it.
+The script commits the selected HTML and manifest, leaving unrelated staged
+files alone. A normal Git push also sends any previous unpushed commits on
+that branch. Review those and the entire manifest before sharing.
+
 ## Why?
 
 Claude defaults to markdown for everything. Markdown is fine for plain text, but the moment your output has data, comparisons, code, or detail readers want to navigate, you want HTML:
@@ -82,11 +111,12 @@ make an html-report comparing these three checkpoints
 /html-report   # if Claude exposes it as a slash command in your version
 ```
 
-Claude will:
-1. Plan the report (which sections benefit from charts vs tables vs tabs vs collapsibles).
-2. Generate a self-contained HTML file at `reports/<YYYY-MM-DD>-<slug>.html` using [`templates/base.html`](.claude/skills/html-report/templates/base.html) as a starting point.
-3. Run [`scripts/publish.py`](.claude/skills/html-report/scripts/publish.py), which updates the manifest, commits, pushes, and prints the URL.
-4. Hand you back something like `https://<you>.github.io/<repo>/reports/2026-05-10-my-report.html`.
+Claude prepares a local draft unless you ask to publish. After reviewing
+its contents, ask to publish the selected report to GitHub Pages. Claude
+will copy the reviewed file to `reports/<YYYY-MM-DD>-<slug>.html` and run
+[the publisher](.claude/skills/html-report/scripts/publish.py). The publisher
+updates the index, commits the two files and pushes the branch. The URL is
+the expected Pages address. Allow time for the deployment to finish.
 
 The landing page at `https://<you>.github.io/<repo>/` lists every report (with a filter input).
 
@@ -161,9 +191,11 @@ You're going to fill this repo with **your** reports. You don't want a fork rela
 
 ---
 
-## Draft mode
+## Migrating existing drafts
 
-If you ask Claude *"just draft it, don't push yet"*, Claude will pass `--draft` to the publish script. Manifest still updates locally; nothing is committed or pushed. You get the local file path back instead of a URL.
+Older versions of `--draft` wrote the report into `reports/manifest.json`.
+Review any existing entries before your next publish. Use `--manifest-only`
+to intentionally update the local index without a commit.
 
 ---
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Publish a generated HTML report.
 
-Updates reports/manifest.json, commits, pushes, and prints the public URL.
+By default, update the public index, commit this report, and push.
+For a local preview, use --draft. It requires no Git repository.
 
 Usage:
-    publish.py <html-file> "<title>" ["<description>"] [--no-push] [--draft]
+    publish.py <html-file> "<title>" ["<description>"] [--draft | --manifest-only | --no-push]
 
 <html-file> may be absolute, or relative to the repo root, or relative to CWD.
 """
@@ -16,6 +17,7 @@ import os
 import re
 import subprocess
 import sys
+from urllib.parse import quote
 from datetime import date
 from pathlib import Path
 
@@ -27,48 +29,52 @@ CONFIG_PATH = SKILL_DIR / "config.json"
 def main() -> int:
     args = _parse_args()
     cfg = _load_config()
-    repo_path = _resolve_repo_path(cfg)
-    reports_dir = cfg.get("reports_dir") or "reports"
-    base_url = (cfg.get("base_url") or "").rstrip("/") or _derive_base_url(repo_path)
-
-    html_path = _resolve_html_path(args.html_file, repo_path)
-    rel = html_path.relative_to(repo_path)
-    filename = html_path.name
-
-    report_date = _date_from_filename(filename)
-    _update_manifest(repo_path / reports_dir / "manifest.json", filename, args.title, report_date, args.description)
-
+    repo_path = _resolve_repo_path(cfg, require_git=not args.draft)
+    html_path = _resolve_html_path(args.html_file, repo_path, local=args.draft)
     if args.draft:
-        print(f"DRAFT: {html_path}")
+        print(f"Local draft {html_path}")
         return 0
 
-    _git(repo_path, ["add", "-A"])
-    if _git(repo_path, ["diff", "--cached", "--quiet"], check=False).returncode == 0:
-        print("No changes to commit.", file=sys.stderr)
-    else:
-        try:
-            _git(repo_path, ["commit", "-m", f"report: {args.title}"])
-        except subprocess.CalledProcessError:
-            print(
-                "WARN: git commit failed. Files are staged; resolve the issue (e.g. set "
-                "git user.name/email) and commit manually.",
-                file=sys.stderr,
-            )
-            return 1
-        if not args.no_push:
-            try:
-                _git(repo_path, ["push"])
-            except subprocess.CalledProcessError:
-                print(
-                    "WARN: git push failed. Report is committed locally; push manually when ready.",
-                    file=sys.stderr,
-                )
+    directory = (repo_path / (cfg.get("reports_dir") or "reports")).resolve()
+    if repo_path not in directory.parents or html_path.parent != directory:
+        sys.exit(f"Place the report directly inside the configured reports directory at {directory}")
+    manifest = directory / "manifest.json"
+    if manifest.is_symlink():
+        sys.exit("Cannot update a linked manifest. Use a regular manifest.json file.")
+    rel = html_path.relative_to(repo_path)
+    paths = [rel.as_posix(), manifest.relative_to(repo_path).as_posix()]
+    _update_manifest(manifest, html_path.name, args.title, _date_from_filename(html_path.name), args.description)
+    if args.manifest_only:
+        print(f"Updated local index {manifest}")
+        return 0
 
+    # Restrict both staging and committing. A normal commit would still
+    # include unrelated changes that were already in the index.
+    try:
+        _git(repo_path, ["add", "--", *paths])
+        status = _git(repo_path, ["diff", "--cached", "--quiet", "--", *paths], check=False)
+        if status.returncode == 0:
+            print("No changes to the report or index. Nothing pushed.")
+            return 0
+        if status.returncode != 1:
+            return status.returncode
+        _git(repo_path, ["commit", "--only", "-m", f"report: {args.title}", "--", *paths])
+    except subprocess.CalledProcessError:
+        print("Commit failed. Review the report and index in git status.", file=sys.stderr)
+        return 1
+    if args.no_push:
+        print(f"Committed locally {html_path}")
+        return 0
+    try:
+        _git(repo_path, ["push"])
+    except subprocess.CalledProcessError:
+        print("Push failed. The local commit remains available for review and retry.", file=sys.stderr)
+        return 1
+    base_url = (cfg.get("base_url") or "").rstrip("/") or _derive_base_url(repo_path)
     if base_url:
-        url = f"{base_url}/{rel.as_posix()}"
+        print(f"{base_url}/{quote(rel.as_posix())}")
     else:
-        url = f"(no base_url; set it in {CONFIG_PATH} or push to GitHub) local: {html_path}"
-    print(url)
+        print(f"Pushed {rel}. Set base_url in {CONFIG_PATH} for a Pages link.")
     return 0
 
 
@@ -77,8 +83,10 @@ def _parse_args() -> argparse.Namespace:
     p.add_argument("html_file", help="path to the generated HTML file")
     p.add_argument("title", help="report title (used in manifest + commit message)")
     p.add_argument("description", nargs="?", default="", help="one-line summary")
-    p.add_argument("--no-push", action="store_true", help="commit but do not push")
-    p.add_argument("--draft", action="store_true", help="update manifest only; no commit, no push")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--no-push", action="store_true", help="commit but do not push")
+    mode.add_argument("--draft", action="store_true", help="print the local path without changing the index or Git")
+    mode.add_argument("--manifest-only", action="store_true", help="update the local public index without committing")
     return p.parse_args()
 
 
@@ -91,7 +99,7 @@ def _load_config() -> dict:
         sys.exit(f"ERROR: invalid JSON in {CONFIG_PATH}: {e}")
 
 
-def _resolve_repo_path(cfg: dict) -> Path:
+def _resolve_repo_path(cfg: dict, require_git: bool = True) -> Path:
     raw = (cfg.get("local_repo_path") or "").strip()
     if raw:
         repo = Path(os.path.expanduser(raw)).resolve()
@@ -99,7 +107,7 @@ def _resolve_repo_path(cfg: dict) -> Path:
         # Auto-detect: this script lives at <repo>/.claude/skills/html-report/scripts/publish.py.
         # SCRIPT_DIR.parents[0..3] = scripts, html-report, skills, .claude. parents[3] = <repo>.
         repo = SCRIPT_DIR.resolve().parents[3]
-    if not (repo / ".git").exists():
+    if require_git and not (repo / ".git").exists():
         sys.exit(
             f"ERROR: {repo} is not a git repository. "
             f"Set local_repo_path in {CONFIG_PATH} to the clone of your reports repo."
@@ -107,7 +115,7 @@ def _resolve_repo_path(cfg: dict) -> Path:
     return repo
 
 
-def _resolve_html_path(arg: str, repo_path: Path) -> Path:
+def _resolve_html_path(arg: str, repo_path: Path, local: bool = False) -> Path:
     p = Path(arg)
     if not p.is_absolute():
         # Try repo-relative first, then CWD-relative.
@@ -118,8 +126,10 @@ def _resolve_html_path(arg: str, repo_path: Path) -> Path:
             p = (Path.cwd() / p).resolve()
     else:
         p = p.resolve()
-    if not p.exists():
-        sys.exit(f"ERROR: HTML file not found: {arg}")
+    if not p.is_file() or p.suffix.lower() not in {".htm", ".html"}:
+        sys.exit(f"Expected an existing HTML file at {arg}")
+    if local:
+        return p
     if not str(p).startswith(str(repo_path) + os.sep) and p != repo_path:
         sys.exit(f"ERROR: {p} is outside the repo at {repo_path}")
     return p
@@ -134,11 +144,13 @@ def _update_manifest(path: Path, filename: str, title: str, report_date: str, de
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         try:
-            items = json.loads(path.read_text())
-            if not isinstance(items, list):
-                items = []
-        except json.JSONDecodeError:
-            items = []
+            items = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            sys.exit(f"Invalid JSON in {path}. Fix the existing index before publishing.")
+        if not isinstance(items, list) or any(
+            not isinstance(item, dict) or not isinstance(item.get("file"), str) for item in items
+        ):
+            sys.exit(f"Invalid manifest at {path}. Expected an array of entries with file names.")
     else:
         items = []
     items = [it for it in items if isinstance(it, dict) and it.get("file") != filename]
@@ -148,7 +160,7 @@ def _update_manifest(path: Path, filename: str, title: str, report_date: str, de
         "date": report_date,
         "description": description,
     })
-    path.write_text(json.dumps(items, indent=2) + "\n")
+    path.write_text(json.dumps(items, indent=2) + "\n", encoding="utf-8")
 
 
 def _derive_base_url(repo_path: Path) -> str:
@@ -167,7 +179,7 @@ def _derive_base_url(repo_path: Path) -> str:
 
 
 def _git(repo_path: Path, args: list[str], check: bool = True) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(repo_path), *args], check=check)
+    return subprocess.run(["git", "--literal-pathspecs", "-C", str(repo_path), *args], check=check)
 
 
 if __name__ == "__main__":

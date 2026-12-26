@@ -1,11 +1,11 @@
 ---
 name: html-report
-description: Generate a rich, INTERACTIVE HTML report (not markdown!) and publish it to GitHub Pages. Use when the user asks for a "report", "writeup", "summary page", "dashboard", "share link", or anything that benefits from interactivity, charts, sortable tables, tabs, search, syntax highlighting, math, diagrams, or visual polish that markdown cannot deliver. Returns a public URL the user can share.
+description: Generate interactive HTML reports locally. Publish to GitHub Pages when requested. Use when the user asks for a "report", "writeup", "summary page", "dashboard", "share link", or anything that benefits from interactivity, charts, sortable tables, tabs, search, syntax highlighting, math, diagrams, or visual polish that markdown cannot deliver. Returns a local draft or a Pages link.
 ---
 
 # html-report
 
-Generate a self-contained, polished, **interactive** HTML report and publish it to the user's GitHub Pages site.
+Create an interactive report. Keep it local unless the user asks to publish it.
 
 ## Why this skill exists (read this first)
 
@@ -50,27 +50,27 @@ The user should normally not need to edit anything.
    - For each section, which interactive element fits? (data → chart, comparison → tabs, code → highlighted block, long → collapsible, etc.)
    - Will it have a TOC? (Yes if >2 sections.)
 
-2. **Generate ONE self-contained HTML file** at `<repo>/<reports_dir>/<YYYY-MM-DD>-<slug>.html`.
+2. **Generate a local HTML file** at `<repo>/.drafts/<YYYY-MM-DD>-<slug>.html`. Create the folder when needed. Choose a fresh filename so existing drafts are preserved.
    - Slug should be short, kebab-case, descriptive (`gpt5-vs-claude-benchmark`, not `report-1`).
-   - Start from `templates/base.html` — it already wires up Tailwind, highlight.js, Chart.js, Mermaid, KaTeX, dark mode, sticky TOC, and print styles.
-   - All libraries via CDN (no build step).
+   - Start from `templates/offline.html` for private or offline work. Replace all example content and metadata. It uses inline CSS and JavaScript.
+   - For reports that can load external resources, `templates/base.html` includes charting, highlighting, math and diagram libraries via CDN. Tell the user about those requests.
    - Custom CSS in a single `<style>` block; custom JS in a single `<script>` block at the bottom.
    - Set `<title>`, `<meta name="description">`, `<meta name="viewport">`, and Open Graph tags (the report will be shared as a link — OG tags make link previews work).
 
-3. **Publish.** Run the publish script from anywhere:
+3. **Preview locally.** Run the following command. Return the printed path for a draft. This leaves the public index unchanged.
    ```bash
-   python3 <skill-dir>/scripts/publish.py <html-path-relative-to-repo> "<title>" "<one-line description>"
+   python3 <skill-dir>/scripts/publish.py <draft-path> "<title>" --draft
    ```
-   The script:
-   - Updates `reports/manifest.json` (which the index page reads).
-   - `git add -A`, `git commit -m "report: <title>"`, `git push`.
-   - Prints the public URL.
 
-4. **Return the URL** to the user. Don't fabricate it — use the script's output.
+4. **Publish when requested.** Review the report, index and pending branch commits for unrelated content. Copy the selected draft directly into `<repo>/<reports_dir>/` with the chosen filename. Run the publisher on that copy.
+   ```bash
+   python3 <skill-dir>/scripts/publish.py <report-path> "<title>" "<one-line description>"
+   ```
+   The command updates the index, commits the selected report and manifest, and pushes the branch. A push also sends earlier local commits. Report any failure. Return the expected Pages URL only when the command printed one, and distinguish a successful push from a verified deployment.
 
 ## Quality bar — required for every report
 
-- **Single file**, no build step, CDN-only deps.
+- **Single file**, no build step. Keep offline drafts free of external resources.
 - **Mobile-responsive** — test in your head: does it work on a 375px viewport?
 - **Dark mode** with a toggle, persisted to localStorage.
 - **Title + description + OG tags** in `<head>`.
@@ -116,13 +116,11 @@ The user should normally not need to edit anything.
 | Methodology | Collapsible at the bottom |
 | Math (eg. ELO formula) | KaTeX |
 
-## Draft mode
+## Local modes
 
-If the user says "just draft it" or "don't push yet", pass `--draft` to the publish script. It updates the manifest locally, skips commit + push, and prints the local file path instead of the URL.
-
-## After publishing
-
-The script prints the URL. Pass it through verbatim. If the script printed a warning about a failed push, surface that to the user — don't bury it.
+- `--draft` prints the local file path and requires no Git checkout. It leaves the file and manifest as supplied. It cannot unpublish a file that was already shared.
+- `--manifest-only` writes an entry to the local public index without creating a commit. This is the former behavior of `--draft`.
+- `--no-push` updates the index and commits locally. Use this when the user requests a local commit.
 
 ## When NOT to use this skill
 
