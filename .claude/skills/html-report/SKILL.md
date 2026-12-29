@@ -122,6 +122,26 @@ The user should normally not need to edit anything.
 - `--manifest-only` writes an entry to the local public index without creating a commit. This is the former behavior of `--draft`.
 - `--no-push` updates the index and commits locally. Use this when the user requests a local commit.
 
+## Decision list
+
+When you hand over a report, list the choices you made that the user did not
+specify, so they can check them before building on the result. Put the list in your
+reply, not in the HTML, because the report may be shared.
+
+- Put the choice with the most effect on the result first. Number each decision,
+  letter the alternatives, and mark the one you used.
+- Include definitions, scope, and edge cases you filled in, not only matters of style.
+- When the user replies "1b, 3a", change those items and whatever depends on them.
+  Leave the rest as it is, and say what changed.
+- Skip choices that do not affect the result. If you decided nothing for the user,
+  leave the list out.
+
+Example:
+
+- `1. Headline number: a. average score (used) / b. worst-case score`
+- `2. Failed runs: a. left out and noted (used) / b. counted as zero`
+- `3. Look: a. neutral, dense tables (used) / b. editorial, large charts`
+
 ## When NOT to use this skill
 
 - One-line answers.
