@@ -6,6 +6,8 @@ A Claude Code skill that makes Claude generate **rich, interactive HTML reports*
 
 ---
 
+[Page source](index.html) · [Report files](reports) · [Tests](tests) · [License](LICENSE)
+
 ## Try a private draft first
 
 From this checkout or an extracted ZIP, run these commands with Python 3.
